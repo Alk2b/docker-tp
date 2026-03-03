@@ -6,6 +6,9 @@ node_modules/
 .env.local
 .env.*.local
 
+# Secrets (ne jamais committer les vrais mots de passe)
+secrets/
+
 # Données MySQL locales
 data/
 

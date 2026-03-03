@@ -4,28 +4,26 @@ services:
     container_name: wp-mysql
     image: mysql:8.0
     ports:
-      - "3307:3306"              # accessible depuis MySQL Workbench
+      - "3307:3306"
     environment:
-      MYSQL_ROOT_PASSWORD: root
       MYSQL_DATABASE: wordpress
       MYSQL_USER: wp_user
-      MYSQL_PASSWORD: wp_password
+      # Les mots de passe sont lus depuis /run/secrets/ et non en clair ici
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/mysql_root_password
+      MYSQL_PASSWORD_FILE: /run/secrets/mysql_password
+    secrets:
+      - mysql_root_password
+      - mysql_password
     volumes:
       - wp-mysql-data:/var/lib/mysql
     restart: always
 
-  wordpress:
-    container_name: wp-site
-    build:
-      context: .
-      dockerfile: Dockerfile
-    ports:
-      - "8080:80"
-    volumes:
-      - wp-data:/var/www/html
-    depends_on:
-      - db
-    restart: always
 volumes:
   wp-mysql-data:
-  wp-data:
+
+# Les secrets sont montés dans /run/secrets/<nom> à l'intérieur du conteneur
+secrets:
+  mysql_root_password:
+    file: ./secrets/mysql_root_password.txt
+  mysql_password:
+    file: ./secrets/mysql_password.txt
