@@ -1,0 +1,3 @@
+# Extensions PHP requises (installées via docker-php-ext-install dans le Dockerfile)
+pdo
+pdo_mysql

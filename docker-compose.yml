@@ -1,0 +1,40 @@
+version: "3.8"
+
+services:
+
+  web:
+    container_name: AK-site-web
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8080:80"
+    volumes:
+      - ./frontend:/var/www/html
+      - ./backend:/var/www/html/backend
+    depends_on:
+      - db
+    networks:
+      - ak-network
+
+  db:
+    container_name: AK-mysql-db
+    image: mysql:8.0
+    ports:
+      - "3307:3306"                  # accessible depuis MySQL Workbench
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_ROOT_HOST: '%'           # autorise root à se connecter
+      MYSQL_DATABASE: ak_vitrine
+    volumes:
+      - ak-mysql-data:/var/lib/mysq
+    networks:
+      - ak-network
+networks:
+  ak-network:
+    name: ak-network
+    driver: bridge
+
+volumes:
+  ak-mysql-data:
+    name: ak-mysql-data
