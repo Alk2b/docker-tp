@@ -1,93 +1,148 @@
 # TP Docker Multi-Conteneurs – AK
 
-## Objectif
-
-Mise en place d'un site vitrine **PHP/Apache** relié à une base de données **MySQL**, orchestré avec **Docker Compose**.
-
----
-
 ## Arborescence du projet
 
 ```
 docker-tp/
-├── Dockerfile              # Image personnalisée PHP 8.2 / Apache
+├── Dockerfile              # Image personnalisée PHP 8.2 / Apache + WordPress
 ├── docker-compose.yml      # Orchestration des conteneurs
-├── README.md               # Ce fichier
-└── src/
-    └── index.php           # Site vitrine + test de connexion BDD
+├── wp-config.php           # Configuration de connexion WordPress → MySQL
+├── frontend/
+│   └── index.php           # Vue HTML/CSS du site vitrine
+└── backend/
+    ├── db.php              # Logique de connexion PDO à MySQL
+    └── requirements.txt    # Extensions PHP requises (pdo, pdo_mysql)
 ```
 
 ---
 
-## Conteneurs
+## Branches
 
-| Conteneur       | Image            | Port exposé   | Rôle                          |
-|-----------------|------------------|---------------|-------------------------------|
-| **AK-site-web** | php:8.2-apache   | `8080 → 80`  | Serveur web PHP/Apache        |
-| **AK-mysql-db** | mysql:8.0        | `3307 → 3306`| Base de données MySQL         |
-
----
-
-## Détails techniques
-
-### Dockerfile (`php:8.2-apache`)
-- Installation des extensions **pdo** et **pdo_mysql** (communication PHP ↔ MySQL).
-- Activation du module Apache **rewrite**.
-- Copie du dossier `src/` dans `/var/www/html/`.
-
-### docker-compose.yml
-- **Réseau** : `ak-network` (bridge) pour la communication inter-conteneurs.
-- **Volume persistant** : `ak-mysql-data` monté sur `/var/lib/mysql` pour conserver les données MySQL.
-- **Variables d'environnement MySQL** :
-  - `MYSQL_ROOT_PASSWORD` : `root`
-  - `MYSQL_DATABASE` : `ak_vitrine` (créée automatiquement au premier démarrage)
-- Le conteneur web dépend du conteneur DB (`depends_on`).
-- Le dossier `./src` est monté en volume dans le conteneur web pour le développement live.
-
-### index.php
-- Design moderne avec CSS intégré (glassmorphism, gradient).
-- Message de bienvenue décrivant l'architecture.
-- Script PHP testant la connexion à MySQL via **PDO** :
-  - **Succès** → badge vert + version MySQL affichée.
-  - **Échec** → badge rouge + message d'erreur.
+| Branche          | Contenu                                  |
+|------------------|------------------------------------------|
+| `main`           | Site vitrine PHP/Apache + MySQL          |
+| `tp6-wordpress`  | Déploiement WordPress custom + MySQL 8.0 |
 
 ---
 
-## Comment lancer le projet
+## TP5 – Site vitrine PHP/Apache (branche `main`)
+
+### Objectif
+Site vitrine PHP servi par Apache, connecté à MySQL via PDO, orchestré avec Docker Compose.
+
+### Conteneurs
+
+| Conteneur       | Image          | Port          | Rôle                   |
+|-----------------|----------------|---------------|------------------------|
+| `AK-site-web`   | php:8.2-apache | `8080 → 80`   | Serveur web PHP/Apache |
+| `AK-mysql-db`   | mysql:8.0      | `3307 → 3306` | Base de données MySQL  |
+
+### Architecture frontend / backend
+
+- `frontend/index.php` : affichage HTML/CSS, inclut le backend via `include_once`
+- `backend/db.php` : connexion PDO à MySQL, expose `$db_connected`, `$db_version`, `$db_error`
+- `backend/requirements.txt` : liste les extensions PHP nécessaires (`pdo`, `pdo_mysql`)
+
+### Lancer le projet
 
 ```bash
-# 1. Se placer dans le dossier du projet
-cd ~/Desktop/docker-tp
-
-# 2. Construire les images et démarrer les conteneurs
+git checkout main
 docker-compose up -d --build
-
-# 3. Ouvrir le site dans un navigateur
-#    → http://localhost:8080
+# → http://localhost:8080
 ```
+
+### Connexion MySQL Workbench
+
+| Paramètre    | Valeur       |
+|--------------|--------------|
+| Host         | `127.0.0.1`  |
+| Port         | `3307`       |
+| Utilisateur  | `root`       |
+| Mot de passe | `root`       |
+| Base         | `ak_vitrine` |
 
 ---
 
-## Connexion MySQL Workbench
+## TP6 – Déploiement WordPress (branche `tp6-wordpress`)
 
-| Paramètre  | Valeur        |
-|-------------|---------------|
-| Host        | `127.0.0.1`   |
-| Port        | `3307`        |
-| Utilisateur | `root`        |
-| Mot de passe| `root`        |
-| Base        | `ak_vitrine`  |
+### Objectif
+Déployer WordPress sur un conteneur construit manuellement via un `Dockerfile` custom, connecté à MySQL 8.0.
+
+### Pourquoi un Dockerfile custom et pas `image: wordpress:6.7` ?
+
+Utiliser l'image officielle WordPress directement dans `docker-compose.yml` revient à utiliser une boîte noire : tout est préconfiguré par quelqu'un d'autre et on ne maîtrise rien.
+
+Avec un `Dockerfile` custom, **on construit nous-même le conteneur** :
+- On choisit la base (`php:8.2-apache`)
+- On installe les extensions nécessaires
+- On télécharge WordPress
+- On embarque notre propre `wp-config.php` avec nos identifiants BDD
+
+### Conteneurs
+
+| Conteneur  | Build / Image  | Port          | Rôle                   |
+|------------|----------------|---------------|------------------------|
+| `wp-site`  | Dockerfile     | `8080 → 80`   | WordPress sur Apache   |
+| `wp-mysql` | mysql:8.0      | `3307 → 3306` | Base de données MySQL  |
+
+### Dockerfile – étapes
+
+```
+FROM php:8.2-apache                  ← base PHP + Apache
+RUN install pdo pdo_mysql mysqli     ← extensions MySQL
+RUN a2enmod rewrite                  ← permaliens WordPress
+RUN curl wordpress-6.7.tar.gz        ← téléchargement de WordPress
+COPY wp-config.php                   ← notre config de connexion BDD
+RUN chown www-data                   ← permissions Apache
+```
+
+### wp-config.php – rôle
+
+Fichier de configuration de WordPress. Il contient les 4 informations essentielles pour que WordPress se connecte à MySQL :
+
+```php
+define( 'DB_NAME',     'wordpress' );
+define( 'DB_USER',     'wp_user' );
+define( 'DB_PASSWORD', 'wp_password' );
+define( 'DB_HOST',     'wp-mysql:3306' ); // nom du conteneur MySQL
+```
+
+Le `DB_HOST` utilise le **nom du conteneur** Docker (`wp-mysql`) et non `localhost` — les conteneurs communiquent via le réseau interne Docker.
+
+### Lancer le projet
+
+```bash
+git checkout tp6-wordpress
+docker-compose up -d --build
+# → http://localhost:8080
+```
+
+### Tester la connexion BDD
+
+1. Ouvrir **http://localhost:8080** → l'assistant WordPress apparaît
+2. Finaliser l'installation → si le tableau de bord s'affiche, WordPress est bien connecté à MySQL
+3. Vérifier dans **MySQL Workbench** sur `127.0.0.1:3307` avec `wp_user` / `wp_password` → les tables `wp_*` sont créées
+
+### Connexion MySQL Workbench
+
+| Paramètre    | Valeur        |
+|--------------|---------------|
+| Host         | `127.0.0.1`   |
+| Port         | `3307`        |
+| Utilisateur  | `wp_user`     |
+| Mot de passe | `wp_password` |
+| Base         | `wordpress`   |
 
 ---
 
 ## Commandes utiles
 
 ```bash
-docker-compose ps              # Lister les conteneurs actifs
-docker-compose logs -f         # Suivre les logs en temps réel
-docker-compose down            # Arrêter les conteneurs (données conservées)
-docker-compose down -v         # Arrêter + supprimer le volume de données
-docker exec -it AK-mysql-db mysql -uroot -proot   # Shell MySQL direct
+docker-compose ps                    # Lister les conteneurs actifs
+docker-compose logs -f               # Suivre les logs en temps réel
+docker-compose down                  # Arrêter (données conservées)
+docker-compose down -v               # Arrêter + supprimer les volumes
+docker-compose up -d --build         # Rebuild et relancer
 ```
 
 ---

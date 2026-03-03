@@ -1,10 +1,10 @@
 services:
-  # ──────────────────────────────────────
-  #  Conteneur Base de données – MySQL 8.0
-  # ──────────────────────────────────────
+
   db:
     container_name: wp-mysql
     image: mysql:8.0
+    ports:
+      - "3307:3306"              # accessible depuis MySQL Workbench
     environment:
       MYSQL_ROOT_PASSWORD: root
       MYSQL_DATABASE: wordpress
@@ -14,28 +14,18 @@ services:
       - wp-mysql-data:/var/lib/mysql
     restart: always
 
-  # ──────────────────────────────────────
-  #  Conteneur WordPress
-  # ──────────────────────────────────────
   wordpress:
     container_name: wp-site
-    image: wordpress:6.7
+    build:
+      context: .
+      dockerfile: Dockerfile
     ports:
       - "8080:80"
-    environment:
-      WORDPRESS_DB_HOST: wp-mysql:3306
-      WORDPRESS_DB_NAME: wordpress
-      WORDPRESS_DB_USER: wp_user
-      WORDPRESS_DB_PASSWORD: wp_password
     volumes:
       - wp-data:/var/www/html
     depends_on:
       - db
     restart: always
-
-# ──────────────────────────────────────
-#  Volumes
-# ──────────────────────────────────────
 volumes:
   wp-mysql-data:
   wp-data:
